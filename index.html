@@ -695,7 +695,7 @@ function intreccia(domande) {
 }
 
 function nelFiltro(d, argomenti) {
-  return !argomenti || !argomenti.length || argomenti.includes(d.arg);
+  return !argomenti || argomenti.includes(d.arg);
 }
 
 function costruisciSessione(argomenti, lunghezza) {
@@ -747,14 +747,14 @@ function scegliArgomentiHTML() {
     righe += `<p class="etichetta" style="margin:12px 0 6px">${esc(g.gruppo)}</p>`;
     for (const a of voci) {
       const n = S.banche[a.id].length;
-      const attivo = !sel || !sel.length || sel.includes(a.id);
+      const attivo = !sel || sel.includes(a.id);
       righe += `<label class="voce-scelta">
         <input type="checkbox" value="${esc(a.id)}" ${attivo ? "checked" : ""}>
         <span>${esc(a.titolo)}</span>
         <em>${n}</em></label>`;
     }
   }
-  return `<details class="scelta-arg" ${sel && sel.length ? "open" : ""}>
+  return `<details class="scelta-arg" ${sel ? "open" : ""}>
     <summary>Scegli gli argomenti</summary>
     <div style="display:flex;gap:8px;margin:4px 0 2px">
       <button class="secondario" data-tutti="1">Tutti</button>
@@ -818,10 +818,12 @@ function disegnaAllenamento() {
       <p style="font-family:'Archivo',sans-serif;font-size:23px;font-weight:600;margin-bottom:6px">
         ${dov} da ripassare, ${nuo} mai viste</p>
       <p style="color:var(--grafite-2);font-size:14px;max-width:430px;margin:0 auto 20px">
-        ${sel && sel.length
+        ${sel && !sel.length
+          ? "Nessun argomento scelto: spuntane almeno uno qui sotto."
+          : sel
           ? `Stai allenando ${sel.length} argoment${sel.length === 1 ? "o" : "i"} su ${contaArgomenti()}.`
           : "Una sessione mescola argomenti diversi: sembra più difficile del ripasso a blocchi, ed è esattamente per questo che funziona."}</p>
-      <button class="primario" id="btnVia">Inizia la sessione</button>
+      <button class="primario" id="btnVia" ${sel && !sel.length ? "disabled" : ""}>Inizia la sessione</button>
       ${scegliArgomentiHTML()}
     </div>`;
     document.getElementById("btnVia").onclick = () => {
@@ -940,7 +942,9 @@ function chiudiSessione() {
   </div>`;
   document.getElementById("btnAncora").onclick = () => {
     S.sessione = costruisciSessione(S.selezione, 12);
-    if (!S.sessione) { avvisa("Per oggi hai finito il materiale."); S.sessione = null; }
+    if (!S.sessione) {
+      avvisa(S.selezione && !S.selezione.length ? "Nessun argomento scelto." : "Per oggi hai finito il materiale.");
+    }
     else avviaCrono();
     disegnaAllenamento();
   };
