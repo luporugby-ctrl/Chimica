@@ -392,6 +392,7 @@ main{max-width:1180px;margin:0 auto;padding:22px 18px 80px}
     <button data-vista="tavola">Tavola periodica</button>
     <button data-vista="nomenclatura">Nomenclatura</button>
     <button data-vista="legami">Legami</button>
+    <button data-vista="diagrammi">Diagrammi di stato</button>
     <button data-vista="progressi">Progressi</button>
   </nav>
 </header>
@@ -495,6 +496,27 @@ main{max-width:1180px;margin:0 auto;padding:22px 18px 80px}
   </div>
 
   <div class="foglio" id="letturaLeg" style="padding:18px 20px;margin-top:14px"></div>
+</section>
+
+<!-- ============================================ DIAGRAMMI DI STATO -->
+<section class="sezione" id="v-diagrammi" hidden>
+  <div class="strumenti">
+    <select id="tipoSostanza">
+      <option value="h2o">Acqua — H₂O</option>
+      <option value="co2">Anidride carbonica — CO₂</option>
+    </select>
+    <button class="secondario" id="btnRiscalda">Riscalda a 1 atm</button>
+    <button class="secondario" id="btnComprimi">Comprimi a T costante</button>
+    <span class="cronometro" id="etichettaFase"></span>
+  </div>
+
+  <div class="foglio" style="padding:16px 16px 10px">
+    <canvas id="scenaFasi" style="width:100%;display:block;touch-action:none;cursor:crosshair"
+            aria-label="Diagramma di stato pressione-temperatura"></canvas>
+    <p style="font-size:12px;color:var(--grafite-3);margin-top:6px">Tocca o trascina il punto rosso. Schema non in scala.</p>
+  </div>
+
+  <div class="foglio lettura" id="letturaFasi" style="padding:18px 20px;margin-top:14px"></div>
 </section>
 
 <!-- ============================================ PROGRESSI -->
@@ -1915,6 +1937,268 @@ function collegaLegami() {
 }
 
 /* ==========================================================================
+   6ter. Diagrammi di stato — scena interattiva
+   Schema non in scala, come sui libri: le coordinate u,v vanno da 0 a 1 e i
+   valori veri sono ancorati nei punti notevoli.
+   ========================================================================== */
+
+const SOSTANZE = {
+  h2o: {
+    T: [[-60, 0.02], [0, 0.35], [0.01, 0.40], [100, 0.63], [374, 0.86], [450, 0.98]],
+    P: [[0.0005, 0.02], [0.006, 0.22], [1, 0.52], [217.7, 0.84], [2000, 0.98]],
+    sub: [[0.07, 0.02], [0.24, 0.10], [0.40, 0.22]],
+    vap: [[0.40, 0.22], [0.52, 0.34], [0.63, 0.52], [0.75, 0.69], [0.86, 0.84]],
+    fus: [[0.22, 0.40], [0.52, 0.35], [0.98, 0.30]],   /* [v, u] */
+    triplo: "0,01 °C · 0,006 atm", critico: "374 °C · 217,7 atm",
+    normali: [{ u: 0.35, t: "0 °C" }, { u: 0.63, t: "100 °C" }],
+    nota: "Qui la curva solido–liquido pende all'indietro: il ghiaccio occupa più volume dell'acqua liquida (ΔV < 0), quindi per Clapeyron dp/dT < 0. Aumentando la pressione il punto di fusione si abbassa.",
+    tComprimi: 0.63
+  },
+  co2: {
+    T: [[-110, 0.02], [-78.5, 0.22], [-56.6, 0.40], [31, 0.76], [70, 0.98]],
+    P: [[0.05, 0.02], [1, 0.24], [5.11, 0.46], [72.8, 0.80], [1000, 0.98]],
+    sub: [[0.09, 0.02], [0.22, 0.24], [0.32, 0.36], [0.40, 0.46]],
+    vap: [[0.40, 0.46], [0.52, 0.56], [0.64, 0.68], [0.76, 0.80]],
+    fus: [[0.46, 0.40], [0.70, 0.43], [0.98, 0.50]],
+    triplo: "−56,6 °C · 5,11 atm", critico: "31 °C · 72,8 atm",
+    normali: [{ u: 0.22, t: "−78,5 °C" }],
+    nota: "Il punto triplo sta sopra 1 atm: a pressione ambiente la CO₂ liquida non esiste e il ghiaccio secco sublima. La curva solido–liquido pende in avanti (ΔV > 0), come nella maggior parte delle sostanze.",
+    tComprimi: 0.58
+  }
+};
+
+const ATM1 = { h2o: 0.52, co2: 0.24 };
+
+/* Arrotonda le curve senza spostare i punti notevoli (cubica monotona). */
+function liscia(tab) {
+  const d = tab.slice(1).map((p, i) => (p[1] - tab[i][1]) / (p[0] - tab[i][0]));
+  const m = tab.map((_, i) => i === 0 ? d[0] : i === tab.length - 1 ? d[i - 1]
+    : d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i]));
+  const fuori = [tab[0]];
+  for (let i = 0; i < d.length; i++) {
+    const [x0, y0] = tab[i], [x1, y1] = tab[i + 1], h = x1 - x0;
+    for (let k = 1; k <= 16; k++) {
+      const t = k / 16, t2 = t * t, t3 = t2 * t;
+      fuori.push([x0 + h * t,
+        (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * h * m[i] +
+        (-2 * t3 + 3 * t2) * y1 + (t3 - t2) * h * m[i + 1]]);
+    }
+  }
+  return fuori;
+}
+for (const z of Object.values(SOSTANZE)) for (const k of ["sub", "vap", "fus"]) z[k] = liscia(z[k]);
+const DIA = { s: "h2o", u: 0.50, v: 0.52, moto: null, raf: null, geo: null };
+
+/* Interpolazione lineare su una spezzata di coppie [x, y] con x crescente. */
+function interp(tab, x) {
+  if (x <= tab[0][0]) return tab[0][1];
+  for (let i = 1; i < tab.length; i++) {
+    const [x1, y1] = tab[i];
+    if (x <= x1) {
+      const [x0, y0] = tab[i - 1];
+      return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+    }
+  }
+  return tab[tab.length - 1][1];
+}
+const inversa = tab => tab.map(([a, b]) => [b, a]);
+
+function statoFase() {
+  const z = SOSTANZE[DIA.s], u = DIA.u, v = DIA.v, e = 0.018;
+  const [ut, vt] = z.vap[0];
+  const [uc, vc] = z.vap[z.vap.length - 1];
+  if (Math.hypot(u - ut, v - vt) < e * 1.5) return "triplo";
+  if (Math.hypot(u - uc, v - vc) < e * 1.5) return "critico";
+
+  if (v >= vt) {
+    const uf = interp(z.fus, v);
+    if (Math.abs(u - uf) < e) return "eqSL";
+    if (u < uf) return "solido";
+  } else if (u <= ut) {
+    const vs = interp(z.sub, u);
+    if (u >= z.sub[0][0] && Math.abs(v - vs) < e) return "eqSG";
+    return v > vs ? "solido" : "gas";
+  } else {
+    return "gas";
+  }
+  if (u > uc) return v > vc ? "super" : "gas";
+  if (u < ut) return "liquido";
+  const vv = interp(z.vap, u);
+  if (Math.abs(v - vv) < e) return "eqLG";
+  return v > vv ? "liquido" : "gas";
+}
+
+const FASI = {
+  solido:  ["lontano", "Solido", "Solo solido: bassa temperatura o alta pressione."],
+  liquido: ["attrazione", "Liquido", "Solo liquido, tra la curva di fusione e quella di vaporizzazione."],
+  gas:     ["legame", "Gas / vapore", "Solo gas: alta temperatura o bassa pressione."],
+  super:   ["repulsione", "Fluido supercritico", "Oltre temperatura e pressione critiche liquido e gas non si distinguono più."],
+  eqSL:    ["attrazione", "Equilibrio solido ⇌ liquido", "Sulla curva di fusione coesistono due fasi."],
+  eqLG:    ["attrazione", "Equilibrio liquido ⇌ vapore", "Sulla curva di vaporizzazione coesistono due fasi. Sull'asse delle pressioni leggi la tensione di vapore."],
+  eqSG:    ["attrazione", "Equilibrio solido ⇌ vapore", "Sulla curva di sublimazione il solido passa direttamente a vapore."],
+  triplo:  ["repulsione", "Punto triplo", "Coesistono in equilibrio solido, liquido e vapore."],
+  critico: ["repulsione", "Punto critico", "Qui finisce la curva di vaporizzazione: sopra questa temperatura nessuna pressione fa comparire il liquido."]
+};
+
+function disegnaDiagramma() {
+  const c = document.getElementById("scenaFasi");
+  const dpr = window.devicePixelRatio || 1;
+  const W = c.clientWidth || 700;
+  const H = Math.max(340, Math.min(480, W * 0.62));
+  c.style.height = H + "px";
+  c.width = W * dpr; c.height = H * dpr;
+  const ctx = c.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const z = SOSTANZE[DIA.s];
+  const x0 = 54, x1 = W - 12, y0 = 14, y1 = H - 40;
+  DIA.geo = { x0, x1, y0, y1 };
+  const px = u => x0 + u * (x1 - x0);
+  const py = v => y1 - v * (y1 - y0);
+  const C = n => coloreVar(n);
+  const [ut, vt] = z.vap[0];
+  const [uc, vc] = z.vap[z.vap.length - 1];
+
+  function area(punti, colore) {
+    ctx.fillStyle = colore;
+    ctx.beginPath();
+    punti.forEach(([u, v], i) => i ? ctx.lineTo(px(u), py(v)) : ctx.moveTo(px(u), py(v)));
+    ctx.closePath(); ctx.fill();
+  }
+  const fusione = z.fus.map(([v, u]) => [u, v]);
+  const fusAlta = [[ut, vt], ...fusione];
+  /* Fondo = gas, poi solido e liquido sopra. */
+  area([[0, 0], [1, 0], [1, 1], [0, 1]], C("--visto-tenue"));
+  area([[0, 0], ...z.sub, ...fusione, [z.fus[z.fus.length - 1][1], 1], [0, 1]], C("--bordo"));
+  area([...fusAlta, [z.fus[z.fus.length - 1][1], 1], [uc, 1], ...z.vap.slice().reverse()], C("--inchiostro-tenue"));
+  area([[uc, vc], [1, vc], [1, 1], [uc, 1]], C("--ambra-tenue"));
+
+  ctx.strokeStyle = C("--grafite-3"); ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(px(uc), py(1)); ctx.lineTo(px(uc), py(vc)); ctx.lineTo(px(1), py(vc));
+  ctx.stroke();
+  /* Riferimento 1 atm e temperature normali */
+  ctx.beginPath(); ctx.moveTo(px(0), py(ATM1[DIA.s])); ctx.lineTo(px(1), py(ATM1[DIA.s])); ctx.stroke();
+  z.normali.forEach(n => {
+    ctx.beginPath(); ctx.moveTo(px(n.u), py(ATM1[DIA.s])); ctx.lineTo(px(n.u), py(0)); ctx.stroke();
+  });
+  ctx.setLineDash([]);
+
+  function curva(punti, colore) {
+    ctx.strokeStyle = colore; ctx.lineWidth = 2.5; ctx.lineJoin = "round";
+    ctx.beginPath();
+    punti.forEach(([u, v], i) => i ? ctx.lineTo(px(u), py(v)) : ctx.moveTo(px(u), py(v)));
+    ctx.stroke();
+  }
+  curva(z.sub, C("--blocco-d"));
+  curva(fusAlta, C("--blocco-s"));
+  curva(z.vap, C("--inchiostro"));
+
+  function testo(t, u, v, colore, font, allinea) {
+    ctx.fillStyle = colore; ctx.font = font;
+    ctx.textAlign = allinea || "center"; ctx.textBaseline = "middle";
+    ctx.fillText(t, px(u), py(v));
+  }
+  const grande = "700 13px Archivo, sans-serif";
+  testo("SOLIDO", 0.14, 0.66, C("--grafite-2"), grande);
+  testo("LIQUIDO", (ut + uc) / 2 - 0.04, 0.90, C("--inchiostro"), grande);
+  testo("GAS", 0.82, 0.18, C("--visto"), grande);
+  if (W > 520) testo("supercritico", (uc + 1) / 2, 0.93, C("--ambra"), "600 11px Archivo, sans-serif");
+  else testo("s.c.", (uc + 1) / 2, 0.93, C("--ambra"), "600 11px Archivo, sans-serif");
+
+  [[ut, vt, "T"], [uc, vc, "C"]].forEach(([u, v, t]) => {
+    ctx.fillStyle = C("--grafite");
+    ctx.beginPath(); ctx.arc(px(u), py(v), 4.5, 0, Math.PI * 2); ctx.fill();
+    testo(t, u + 0.022, v - 0.035, C("--grafite"), "700 12px Archivo, sans-serif");
+  });
+
+  const piccolo = "500 10px 'IBM Plex Mono', monospace";
+  ctx.strokeStyle = C("--grafite-3"); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0, y1); ctx.lineTo(x1, y1); ctx.stroke();
+  ctx.fillStyle = C("--grafite-3"); ctx.font = piccolo; ctx.textBaseline = "middle"; ctx.textAlign = "right";
+  ctx.fillText("1 atm", x0 - 6, py(ATM1[DIA.s]));
+  ctx.textAlign = "center";
+  z.normali.forEach(n => ctx.fillText(n.t, px(n.u), y1 + 12));
+  ctx.fillText("temperatura →", (x0 + x1) / 2, H - 9);
+  ctx.save(); ctx.translate(11, (y0 + y1) / 2 - 50); ctx.rotate(-Math.PI / 2);
+  ctx.fillText("pressione →", 0, 0); ctx.restore();
+
+  ctx.fillStyle = C("--rossa"); ctx.strokeStyle = C("--carta-alta"); ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(px(DIA.u), py(DIA.v), 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+}
+
+function aggiornaFase() {
+  const z = SOSTANZE[DIA.s];
+  const id = statoFase();
+  const [classe, titolo, frase] = FASI[id];
+  const num = x => Math.abs(x) >= 10 ? Math.round(x).toString()
+    : x.toLocaleString("it-IT", { maximumSignificantDigits: 2 });
+  const T = interp(inversa(z.T), DIA.u);
+  const P = Math.pow(10, interp(z.P.map(([p, v]) => [v, Math.log10(p)]), DIA.v));
+  let valori = `T ≈ ${num(T)} °C · P ≈ ${num(P)} atm`;
+  if (id === "triplo") valori = z.triplo;
+  if (id === "critico") valori = z.critico;
+  document.getElementById("etichettaFase").textContent = valori;
+  document.getElementById("letturaFasi").innerHTML = `<span class="zona ${classe}">${esc(titolo)}</span>
+    <p>${esc(frase)}</p>
+    <p><b>T</b> = punto triplo (${esc(z.triplo)}) · <b>C</b> = punto critico (${esc(z.critico)})</p>
+    <p>${esc(z.nota)}</p>`;
+}
+
+function ridisegnaFasi() { aggiornaFase(); disegnaDiagramma(); }
+
+function fermaDiagramma() {
+  if (DIA.raf) { cancelAnimationFrame(DIA.raf); DIA.raf = null; }
+  DIA.moto = null;
+  document.getElementById("btnRiscalda").textContent = "Riscalda a 1 atm";
+  document.getElementById("btnComprimi").textContent = "Comprimi a T costante";
+}
+
+function muoviDiagramma(tipo) {
+  const stesso = DIA.moto === tipo;
+  fermaDiagramma();
+  if (stesso) return;
+  DIA.moto = tipo;
+  if (tipo === "T") { DIA.u = 0.08; DIA.v = ATM1[DIA.s]; }
+  else { DIA.u = SOSTANZE[DIA.s].tComprimi; DIA.v = 0.04; }
+  document.getElementById(tipo === "T" ? "btnRiscalda" : "btnComprimi").textContent = "Ferma";
+  let prima = null;
+  const passo = ora => {
+    const dt = prima === null ? 0 : (ora - prima) / 1000;
+    prima = ora;
+    if (tipo === "T") DIA.u = Math.min(0.94, DIA.u + dt * 0.09);
+    else DIA.v = Math.min(0.96, DIA.v + dt * 0.10);
+    ridisegnaFasi();
+    if ((tipo === "T" && DIA.u >= 0.94) || (tipo === "P" && DIA.v >= 0.96)) { fermaDiagramma(); return; }
+    DIA.raf = requestAnimationFrame(passo);
+  };
+  DIA.raf = requestAnimationFrame(passo);
+}
+
+function collegaDiagrammi() {
+  const c = document.getElementById("scenaFasi");
+  const sposta = e => {
+    const r = c.getBoundingClientRect(), g = DIA.geo;
+    const limita = x => Math.max(0, Math.min(1, x));
+    DIA.u = limita((e.clientX - r.left - g.x0) / (g.x1 - g.x0));
+    DIA.v = limita((g.y1 - (e.clientY - r.top)) / (g.y1 - g.y0));
+    ridisegnaFasi();
+  };
+  c.onpointerdown = e => { fermaDiagramma(); c.setPointerCapture(e.pointerId); sposta(e); };
+  c.onpointermove = e => { if (c.hasPointerCapture(e.pointerId)) sposta(e); };
+  document.getElementById("tipoSostanza").onchange = e => {
+    fermaDiagramma();
+    DIA.s = e.target.value;
+    DIA.u = 0.55; DIA.v = ATM1[DIA.s];
+    ridisegnaFasi();
+  };
+  document.getElementById("btnRiscalda").onclick = () => muoviDiagramma("T");
+  document.getElementById("btnComprimi").onclick = () => muoviDiagramma("P");
+  window.addEventListener("resize", () => { if (S.vista === "diagrammi") disegnaDiagramma(); });
+  document.getElementById("btnTema").addEventListener("click", () => { if (S.vista === "diagrammi") disegnaDiagramma(); });
+}
+
+/* ==========================================================================
    7. Progressi
    ========================================================================== */
 
@@ -2020,6 +2304,7 @@ function cambiaVista(nome) {
   if (nome === "progressi") disegnaProgressi();
   if (nome === "nomenclatura" && !S.nomQuesito) nuovoQuesitoNom();
   if (nome === "legami") avviaLegami(); else fermaLegami();
+  if (nome === "diagrammi") ridisegnaFasi(); else fermaDiagramma();
 }
 
 function tastiera(e) {
@@ -2128,6 +2413,7 @@ async function avvia() {
     avvisa("Progressi azzerati.");
   };
   collegaLegami();
+  collegaDiagrammi();
   document.addEventListener("keydown", tastiera);
 
   await Promise.all([caricaBanca(), caricaElementi()]);
