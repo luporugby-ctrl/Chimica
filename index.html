@@ -238,7 +238,18 @@ main{max-width:1180px;margin:0 auto;padding:22px 18px 80px}
 .legenda{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--grafite-3)}
 .legenda i{display:inline-block;width:9px;height:9px;border-radius:2px;background:currentColor;margin-right:5px}
 
-.dettaglio{margin-top:18px;padding:20px 22px}
+.dettaglio{padding:20px 22px}
+.popup-el{
+  margin:auto;width:min(560px,calc(100% - 28px));max-height:88vh;overflow:auto;
+  border:none;border-radius:var(--r);background:none;color:inherit;
+}
+.popup-el::backdrop{background:rgba(20,26,29,.42)}
+.popup-el .capo,.popup-el .fonte{padding-right:46px}
+.chiudi-pop{
+  position:absolute;top:10px;right:10px;width:40px;height:40px;border-radius:8px;
+  display:grid;place-items:center;font-size:16px;color:var(--grafite-2);z-index:1;
+}
+.chiudi-pop:hover{background:var(--inchiostro-tenue);color:var(--inchiostro)}
 .dettaglio .capo{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
 .dettaglio .simbolone{
   font-family:"Archivo",sans-serif;font-weight:700;font-size:46px;line-height:.95;
@@ -436,7 +447,10 @@ main{max-width:1180px;margin:0 auto;padding:22px 18px 80px}
     <span style="color:var(--blocco-f)"><i></i>blocco f</span>
     <span>Il riempimento di ogni casella cresce con le risposte esatte su quell'elemento.</span>
   </div>
-  <div id="dettaglioEl"></div>
+  <dialog class="popup-el" id="popEl" aria-label="Scheda elemento">
+    <button class="chiudi-pop" id="btnChiudiEl" aria-label="Chiudi">✕</button>
+    <div id="dettaglioEl"></div>
+  </dialog>
 </section>
 
 <!-- ============================================ NOMENCLATURA -->
@@ -1144,6 +1158,14 @@ function disegnaTavola() {
   }
 }
 
+/* La scheda e la sfida si aprono sopra la tavola, senza dover scorrere. */
+function apriPopEl(titolo) {
+  const p = document.getElementById("popEl");
+  p.setAttribute("aria-label", titolo);
+  if (!p.open) p.showModal();
+  p.scrollTop = 0;
+}
+
 function mostraElemento(el) {
   const c = document.getElementById("dettaglioEl");
   const ox = el.ox && el.ox.length
@@ -1168,6 +1190,7 @@ function mostraElemento(el) {
       <div class="dato"><dt>Padronanza</dt><dd>${"●".repeat(S.elprog[el.sim] || 0) + "○".repeat(3 - (S.elprog[el.sim] || 0))}</dd></div>
     </dl>
   </div>`;
+  apriPopEl("Scheda di " + el.nome);
 }
 
 function formulaConfig(c) {
@@ -1223,7 +1246,7 @@ function mostraSfida() {
   const c = document.getElementById("dettaglioEl");
   S.elSelezionato = null;
   disegnaTavola();
-  c.innerHTML = `<div class="foglio domanda" style="margin-top:18px">
+  c.innerHTML = `<div class="foglio domanda">
     <div class="fonte"><span class="etichetta">Sfida sugli elementi</span>
       <span class="etichetta">${(S.elprog[q.el.sim] || 0)}/3 su questo elemento</span></div>
     <h2>${esc(q.testo)}</h2>
@@ -1233,6 +1256,7 @@ function mostraSfida() {
     </div>
     <div id="esitoSfida"></div>
   </div>`;
+  apriPopEl("Sfida sugli elementi");
 
   c.querySelectorAll("#opzSfida .opz").forEach(b => {
     b.onclick = () => {
@@ -2429,6 +2453,14 @@ async function avvia() {
   document.getElementById("filtroBlocco").onchange = disegnaTavola;
   document.getElementById("coloreTavola").onchange = disegnaTavola;
   document.getElementById("btnSfida").onclick = mostraSfida;
+  const pop = document.getElementById("popEl");
+  document.getElementById("btnChiudiEl").onclick = () => pop.close();
+  pop.onclick = e => { if (e.target === pop) pop.close(); };
+  pop.onclose = () => {
+    /* La tavola viene ridisegnata: il fuoco torna sulla casella aperta. */
+    const c = document.querySelector("#tavola .evidenziata") || document.getElementById("btnSfida");
+    c.focus({ preventScroll: true });
+  };
   document.getElementById("versoNom").onchange = nuovoQuesitoNom;
   document.getElementById("classeNom").onchange = nuovoQuesitoNom;
   document.getElementById("btnAzzera").onclick = () => {
