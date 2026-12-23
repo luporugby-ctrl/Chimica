@@ -125,6 +125,7 @@ definita in modo attendibile il campo è vuoto invece che inventato.
 Serve **solo** al pulsante «Spiegami meglio» sotto una domanda: chiede al modello di
 aggiungere qualcosa che le spiegazioni scritte non dicono già, opzionalmente con una
 analogia da cucina o rugby. La chiave resta in `localStorage`, nel browser.
+Mentre leggi la spiegazione il tempo della sessione è in pausa: riparte con «Avanti».
 
 L'app usa solo Google Gemini, con modelli disponibili nel piano gratuito. La chiave si crea
 su https://aistudio.google.com/apikey. **Non collegare un account di fatturazione al progetto
