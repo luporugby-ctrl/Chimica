@@ -27,7 +27,8 @@ di quella giusta. In un quiz i tre distrattori non sono rumore: sono gli errori 
 docente si aspetta che tu faccia. Capirli è studiare quattro concetti al prezzo di uno.
 
 **Tavola periodica.** Tutti e 118 gli elementi, con gruppo, periodo, blocco,
-configurazione elettronica, elettronegatività e numeri di ossidazione. La *Sfida*
+configurazione elettronica, elettronegatività e numeri di ossidazione. Toccando un elemento
+la scheda si apre in un pop-up sopra la tavola. La *Sfida*
 genera le domande dai dati stessi, quindi non finisce mai. Ogni elemento ha un livello
 di padronanza da 0 a 3: con il colore impostato su «padronanza», la tavola si riempie
 man mano che la impari. È la mappa dei progressi.
