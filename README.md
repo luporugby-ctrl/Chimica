@@ -36,7 +36,8 @@ man mano che la impari. È la mappa dei progressi.
 regole e interroga in due direzioni, formula → nome e nome → formula. I distrattori non
 sono casuali, sono gli errori tipici: il numero di ossidazione sbagliato (ferroso al
 posto di ferrico), il suffisso scambiato (solfito al posto di solfato), gli indici
-incrociati al contrario. A lato resta sempre visibile l'albero delle quattro domande:
+incrociati al contrario. A lato resta sempre visibile l'albero delle quattro domande,
+che parte da «c'è ossigeno?»:
 la nomenclatura non è una lista da memorizzare, è una procedura da applicare.
 
 ## Come si studia con questa app

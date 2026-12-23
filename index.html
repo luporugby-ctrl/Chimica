@@ -268,19 +268,25 @@ main{max-width:1180px;margin:0 auto;padding:22px 18px 80px}
 .albero h3{font-family:"Archivo",sans-serif;font-size:12px;text-transform:uppercase;
   letter-spacing:.08em;color:var(--grafite-3);margin-bottom:12px}
 .albero ol{list-style:none;counter-reset:passo}
-.albero li{
+.albero ol>li{
   counter-increment:passo;position:relative;padding-left:26px;padding-bottom:13px;
   border-left:1px solid var(--bordo);margin-left:8px;
 }
-.albero li:last-child{border-left-color:transparent;padding-bottom:0}
-.albero li::before{
+.albero ol>li:last-child{border-left-color:transparent;padding-bottom:0}
+.albero ol>li::before{
   content:counter(passo);position:absolute;left:-9px;top:0;
   width:17px;height:17px;border-radius:99px;background:var(--carta-alta);
   border:1px solid var(--bordo-forte);display:grid;place-items:center;
   font-family:"IBM Plex Mono",monospace;font-size:9.5px;color:var(--grafite-3);
 }
 .albero b{display:block;font-weight:600;font-size:13px;margin-bottom:2px}
-.albero span{color:var(--grafite-2);font-size:12.5px;line-height:1.45}
+.albero p,.albero ul{color:var(--grafite-2);font-size:12.5px;line-height:1.5}
+.albero ul{list-style:none;margin:3px 0}
+.albero ul li{padding:2px 0}
+.albero strong{color:var(--grafite);font-weight:600}
+.albero .es{font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--inchiostro);white-space:nowrap}
+.albero sub{font-size:.75em;line-height:0}
+.albero i{white-space:nowrap}
 
 /* -------------------------------------------------- scelta argomenti */
 .scelta-arg{margin-top:20px;text-align:left;border-top:1px solid var(--bordo);padding-top:14px}
@@ -463,10 +469,28 @@ main{max-width:1180px;margin:0 auto;padding:22px 18px 80px}
     <div class="foglio albero">
       <h3>Le quattro domande</h3>
       <ol>
-        <li><b>C'è un metallo?</b><span>Sì e c'è ossigeno → ossido basico. Sì e c'è OH → idrossido. Sì con un non metallo → sale.</span></li>
-        <li><b>C'è idrogeno all'inizio?</b><span>Con ossigeno → ossiacido. Senza ossigeno → idracido, nome in <i>-idrico</i>.</span></li>
-        <li><b>Quanti numeri di ossidazione ha l'elemento?</b><span>Uno solo → «di + nome». Due → il minore fa <i>-oso</i>, il maggiore <i>-ico</i>. Quattro → <i>ipo- -oso</i>, <i>-oso</i>, <i>-ico</i>, <i>per- -ico</i>.</span></li>
-        <li><b>Se è un sale, da quale acido viene?</b><span><i>-oso</i> → <i>-ito</i>. <i>-ico</i> → <i>-ato</i>. <i>-idrico</i> → <i>-uro</i>.</span></li>
+        <li><b>C'è ossigeno nella formula?</b>
+          <p><strong>No</strong> → vai alla 2. <strong>Sì</strong> → vai alla 3.</p></li>
+        <li><b>Senza ossigeno: con cosa comincia?</b>
+          <ul>
+            <li>H + non metallo → <strong>idracido</strong> in <i>-idrico</i> <span class="es">HCl, H<sub>2</sub>S</span></li>
+            <li>Metallo + non metallo → <strong>sale</strong> in <i>-uro</i> <span class="es">NaCl, FeS</span></li>
+            <li>Metallo + H → <strong>idruro</strong> <span class="es">LiH</span></li>
+          </ul><p>A memoria: <span class="es">NH<sub>3</sub></span> ammoniaca, <span class="es">PH<sub>3</sub></span> fosfina, <span class="es">CH<sub>4</sub></span> metano.</p></li>
+        <li><b>Con ossigeno: cos'altro c'è?</b>
+          <ul>
+            <li>Solo un metallo → <strong>ossido</strong> <span class="es">Fe<sub>2</sub>O<sub>3</sub></span></li>
+            <li>Solo un non metallo → <strong>anidride</strong> <span class="es">SO<sub>3</sub></span></li>
+            <li>Metallo + OH → <strong>idrossido</strong> <span class="es">Ca(OH)<sub>2</sub></span></li>
+            <li>H + non metallo → <strong>ossiacido</strong> <span class="es">H<sub>2</sub>SO<sub>4</sub></span></li>
+            <li>Metallo + non metallo → <strong>sale</strong> in <i>-ito</i> o <i>-ato</i> <span class="es">Na<sub>2</sub>SO<sub>4</sub></span></li>
+          </ul></li>
+        <li><b>Come finisce il nome?</b>
+          <p>Guarda i numeri di ossidazione dell'elemento:</p><ul>
+            <li>Uno solo → «di sodio», «di calcio»</li>
+            <li>Due → il minore <i>-oso</i>, il maggiore <i>-ico</i></li>
+            <li>Quattro, come il cloro → <i>ipo-…-oso</i>, <i>-oso</i>, <i>-ico</i>, <i>per-…-ico</i></li>
+          </ul><p>Nei sali la prima parola viene dall'acido: <i>-idrico</i> → <i>-uro</i>, <i>-oso</i> → <i>-ito</i>, <i>-ico</i> → <i>-ato</i>. La seconda è il metallo, con le regole qui sopra.</p></li>
       </ol>
     </div>
   </div>
