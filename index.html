@@ -720,6 +720,8 @@ function costruisciSessione(argomenti, lunghezza) {
     risposto: false,
     scelta: null,
     inizio: Date.now(),
+    pausaDa: null,        // istante in cui il tempo si e' fermato, null se scorre
+    pausaTot: 0,          // millisecondi passati in pausa
     argomenti: argomenti || null,
     ordineOpzioni: null
   };
@@ -730,6 +732,7 @@ function costruisciSessione(argomenti, lunghezza) {
    ========================================================================== */
 
 let timerSessione = null;
+let fineSessione = 0;
 
 function contaArgomenti() {
   return Object.keys(S.banche).filter(id => (S.banche[id] || []).length).length;
@@ -917,6 +920,7 @@ function rispondi(idx) {
 
 function avanti() {
   const s = S.sessione;
+  riprendiCrono();
   s.i++;
   s.risposto = false;
   s.scelta = null;
@@ -926,7 +930,7 @@ function avanti() {
 
 function chiudiSessione() {
   const s = S.sessione;
-  const minuti = Math.max(1, Math.round((Date.now() - s.inizio) / 60000));
+  const minuti = Math.max(1, Math.round((Date.now() - s.inizio - s.pausaTot) / 60000));
   const pct = Math.round(s.giuste / s.coda.length * 100);
   fermaCrono();
   document.getElementById("etichettaSess").textContent = "Sessione conclusa";
@@ -955,12 +959,11 @@ function chiudiSessione() {
 function avviaCrono() {
   fermaCrono();
   if (!S.cfg.durata) { document.getElementById("cronometro").textContent = ""; return; }
-  const fine = Date.now() + S.cfg.durata * 60000;
+  fineSessione = Date.now() + S.cfg.durata * 60000;
   timerSessione = setInterval(() => {
-    const resta = Math.max(0, fine - Date.now());
-    const m = Math.floor(resta / 60000), sec = Math.floor(resta % 60000 / 1000);
-    document.getElementById("cronometro").textContent =
-      `${m}:${String(sec).padStart(2, "0")}`;
+    if (S.sessione && S.sessione.pausaDa) return;
+    const resta = Math.max(0, fineSessione - Date.now());
+    scriviCrono(resta, false);
     if (resta <= 0 && S.sessione) {
       /* Il tempo scaduto taglia la coda dopo la domanda in corso. */
       S.sessione.coda = S.sessione.coda.slice(0, S.sessione.i + 1);
@@ -971,6 +974,28 @@ function avviaCrono() {
 }
 function fermaCrono() {
   if (timerSessione) { clearInterval(timerSessione); timerSessione = null; }
+}
+function scriviCrono(resta, inPausa) {
+  const m = Math.floor(resta / 60000), sec = Math.floor(resta % 60000 / 1000);
+  document.getElementById("cronometro").textContent =
+    `${m}:${String(sec).padStart(2, "0")}${inPausa ? " · in pausa" : ""}`;
+}
+
+/* Mentre si legge una spiegazione il tempo sta fermo: riparte con «Avanti». */
+function pausaCrono() {
+  const s = S.sessione;
+  if (!s || s.pausaDa) return;
+  s.pausaDa = Date.now();
+  if (timerSessione) scriviCrono(Math.max(0, fineSessione - s.pausaDa), true);
+}
+function riprendiCrono() {
+  const s = S.sessione;
+  if (!s || !s.pausaDa) return;
+  const durata = Date.now() - s.pausaDa;
+  s.pausaDa = null;
+  s.pausaTot += durata;
+  fineSessione += durata;
+  if (timerSessione) scriviCrono(Math.max(0, fineSessione - Date.now()), false);
 }
 
 function registraGiornata() {
@@ -1027,6 +1052,7 @@ async function spiegaConAI(d, scelta) {
       Aprila da <b>Impostazioni</b>: l'allenamento funziona lo stesso senza.</div>`;
     return;
   }
+  pausaCrono();
   box.innerHTML = `<div class="spiegazione">Sto scrivendo la spiegazione…</div>`;
   const sistema = "Sei un tutor di chimica generale per un esame universitario a risposta multipla " +
     "di Ingegneria gestionale. Rispondi in italiano, massimo 150 parole, senza preamboli. " +
@@ -1046,6 +1072,8 @@ Aggiungi qualcosa che le spiegazioni sopra non dicono già.`;
     box.innerHTML = `<div class="spiegazione">${rendi(testo)}</div>`;
   } catch (e) {
     box.innerHTML = `<div class="spiegazione" style="background:var(--rossa-tenue)">${esc(e.message)}</div>`;
+    /* Niente da leggere: il tempo riparte, se siamo ancora su questa domanda. */
+    if (box.isConnected) riprendiCrono();
   }
 }
 
