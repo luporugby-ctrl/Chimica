@@ -9,7 +9,7 @@ Un unico file `index.html`: nessun build, nessun backend. Si apre da GitHub Page
 qualsiasi server statico locale. L'allenamento, la tavola periodica e la nomenclatura
 funzionano **offline e senza chiave API**.
 
-## Le tre modalità
+## Le modalità
 
 **Allenamento.** Il cuore. Sotto il pulsante di avvio, «Scegli gli argomenti» apre l'elenco
 con le caselle: puoi restringere la sessione a uno o più argomenti — utile sotto esame, quando
@@ -40,6 +40,11 @@ posto di ferrico), il suffisso scambiato (solfito al posto di solfato), gli indi
 incrociati al contrario. A lato resta sempre visibile l'albero delle quattro domande,
 che parte da «c'è ossigeno?»:
 la nomenclatura non è una lista da memorizzare, è una procedura da applicare.
+
+**Scienziati e leggi.** Domande secche e senza fine su chi ha detto cosa: dallo scienziato alla
+legge, dalla legge a ciò che afferma. Escono tutte prima di ripetersi e quelle sbagliate
+tornano poco dopo. Sotto c'è la tabella completa, chiusa per non suggerire le risposte.
+Le voci stanno nell'elenco `LEGGI` dentro `index.html`.
 
 ## Come si studia con questa app
 
