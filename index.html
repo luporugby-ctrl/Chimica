@@ -299,6 +299,28 @@ main{max-width:1180px;margin:0 auto;padding:22px 18px 80px}
 .albero sub{font-size:.75em;line-height:0}
 .albero i{white-space:nowrap}
 
+/* -------------------------------------------------- scienziati e leggi */
+.frasona{font-family:"Archivo",sans-serif;font-weight:600;font-size:19px;line-height:1.4;
+  color:var(--inchiostro);max-width:640px;margin:0 auto}
+.tab-leggi{margin-top:20px;padding:14px 20px}
+.tab-leggi summary{cursor:pointer;font-weight:600;font-size:14px;padding:4px 0;color:var(--inchiostro)}
+.tab-leggi table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13.5px;line-height:1.5}
+.tab-leggi th{text-align:left;padding:8px 14px 8px 0;font-size:12.5px}
+.tab-leggi .gruppo th{padding-top:20px;font-size:11px}
+.tab-leggi td{padding:10px 14px 10px 0;border-top:1px solid var(--bordo);vertical-align:top;color:var(--grafite-2)}
+.tab-leggi td b{color:var(--grafite);font-weight:600}
+.tab-leggi td:first-child{width:25%}
+.tab-leggi .chi{width:21%;color:var(--inchiostro);font-weight:500}
+.tab-leggi .chi span{color:var(--grafite-3);font-weight:400;white-space:nowrap}
+.tab-leggi sub,.tab-leggi sup,.spiegazione sub,.spiegazione sup{font-size:.75em;line-height:0}
+@media (max-width:640px){
+  .tab-leggi thead{display:none}
+  .tab-leggi table,.tab-leggi tbody,.tab-leggi tr,.tab-leggi td,.tab-leggi .gruppo th{display:block;width:auto!important}
+  .tab-leggi tr{padding:11px 0;border-top:1px solid var(--bordo)}
+  .tab-leggi tr.gruppo{padding:12px 0 0;border:none}
+  .tab-leggi td{border:none;padding:0 0 2px}
+}
+
 /* -------------------------------------------------- scelta argomenti */
 .scelta-arg{margin-top:20px;text-align:left;border-top:1px solid var(--bordo);padding-top:14px}
 .scelta-arg summary{
@@ -408,6 +430,7 @@ main{max-width:1180px;margin:0 auto;padding:22px 18px 80px}
     <button data-vista="allenamento" aria-current="page">Allenamento</button>
     <button data-vista="tavola">Tavola periodica</button>
     <button data-vista="nomenclatura">Nomenclatura</button>
+    <button data-vista="leggi">Scienziati e leggi</button>
     <button data-vista="legami">Legami</button>
     <button data-vista="diagrammi">Diagrammi di stato</button>
     <button data-vista="progressi">Progressi</button>
@@ -508,6 +531,30 @@ main{max-width:1180px;margin:0 auto;padding:22px 18px 80px}
       </ol>
     </div>
   </div>
+</section>
+
+<!-- ============================================ SCIENZIATI E LEGGI -->
+<section class="sezione" id="v-leggi" hidden>
+  <div class="strumenti">
+    <select id="modoLeggi" aria-label="Tipo di domanda">
+      <option value="misto">Domande miste</option>
+      <option value="chi">Chi è lo scienziato?</option>
+      <option value="quale">Quale legge è?</option>
+      <option value="cosa">Che cosa dice?</option>
+    </select>
+    <select id="gruppoLeggi" aria-label="Argomento">
+      <option value="">Tutti gli argomenti</option>
+      <option value="atomo">Materia e atomo</option>
+      <option value="gas">Gas e soluzioni</option>
+      <option value="reazioni">Equilibrio e velocità</option>
+    </select>
+    <span class="cronometro" id="punteggioLeggi"></span>
+  </div>
+  <div id="leggiCorpo"></div>
+  <details class="foglio tab-leggi">
+    <summary>Tabella completa</summary>
+    <table id="tabLeggi"></table>
+  </details>
 </section>
 
 <!-- ============================================ LEGAMI -->
@@ -1601,6 +1648,158 @@ function ragionamento(comp) {
 }
 
 /* ==========================================================================
+   6ter. Scienziati e leggi — chi ha detto cosa
+   `breve` finisce nelle domande e nelle opzioni, quindi non contiene mai il
+   nome dell'autore; `desc` e' il testo completo della tabella.
+   ========================================================================== */
+
+const LEGGI = [
+  { g: "atomo", nome: "Concetto filosofico di atomo", chi: "Leucippo e Democrito", quando: "400 a.C.",
+    breve: "La materia è fatta di particelle indivisibili: un'idea filosofica, senza esperimenti.",
+    desc: "Introdussero l'idea filosofica, senza esperimenti, che la materia sia fatta di particelle elementari, indistruttibili e indivisibili chiamate atomi." },
+  { g: "atomo", nome: "Legge di conservazione della massa", chi: "Antoine Lavoisier",
+    breve: "La massa totale dei reagenti è uguale alla massa totale dei prodotti.",
+    desc: "In una reazione chimica la somma delle masse dei reagenti è uguale alla somma delle masse dei prodotti: nessun atomo si crea né si distrugge." },
+  { g: "atomo", nome: "Legge delle proporzioni definite", chi: "Joseph Proust",
+    breve: "In un composto gli elementi si combinano sempre secondo un rapporto in massa costante.",
+    desc: "Gli elementi che formano un composto chimico si combinano sempre secondo un rapporto in massa definito e costante." },
+  { g: "atomo", nome: "Teoria atomica moderna", chi: "John Dalton", quando: "1800",
+    breve: "Quattro postulati: atomi indivisibili, uguali nello stesso elemento, combinati in rapporti interi fissi.",
+    desc: "Basata su quattro postulati: gli atomi sono indivisibili, quelli dello stesso elemento sono uguali e si combinano secondo rapporti interi fissi." },
+  { g: "atomo", nome: "Modello atomico «a panettone» (plum pudding)", chi: "Joseph John Thomson",
+    breve: "L'atomo è una sfera positiva uniforme con gli elettroni immersi dentro.",
+    desc: "Scoprì l'elettrone tramite i raggi catodici e immaginò l'atomo come una sfera positiva uniforme con gli elettroni immersi all'interno." },
+  { g: "atomo", nome: "Modello atomico planetario", chi: "Ernest Rutherford",
+    breve: "L'atomo è quasi tutto vuoto, con la carica positiva concentrata in un nucleo centrale.",
+    desc: "Bombardando una lamina d'oro con particelle α scoprì che l'atomo è quasi tutto spazio vuoto, con la carica positiva concentrata in un nucleo centrale." },
+  { g: "atomo", nome: "Modello atomico quantizzato", chi: "Niels Bohr",
+    breve: "La fisica quantistica applicata all'atomo spiega perché l'elettrone non cade sul nucleo.",
+    desc: "Risolse il limite del modello di Rutherford, cioè il collasso dell'elettrone sul nucleo, applicando la fisica quantistica." },
+  { g: "atomo", nome: "Quantizzazione dell'energia", chi: "Max Planck e Albert Einstein",
+    breve: "L'energia si scambia in pacchetti discreti, i quanti.",
+    desc: "Introdussero l'idea che l'energia sia scambiata in «pacchetti» discreti, i quanti: è la base per capire come si dispongono gli elettroni negli atomi." },
+  { g: "atomo", nome: "Modello classico del corpo nero", chi: "Rayleigh e Jeans",
+    breve: "Descrive lo spettro del corpo nero ma fallisce alle alte frequenze: la catastrofe ultravioletta.",
+    desc: "Modello classico dello spettro del corpo nero, che falliva alle alte frequenze (catastrofe ultravioletta). Per superarlo nacque la teoria quantistica di Planck." },
+  { g: "gas", nome: "Legge di Boyle", chi: "Robert Boyle",
+    breve: "A temperatura e moli costanti, pressione e volume di un gas sono inversamente proporzionali.",
+    desc: "A temperatura e moli costanti, pressione e volume di un gas sono inversamente proporzionali: PV = costante. Il grafico è un'iperbole, l'isoterma." },
+  { g: "gas", nome: "Seconda legge di Gay-Lussac", chi: "Joseph Louis Gay-Lussac",
+    breve: "A moli e volume costanti, la pressione di un gas è direttamente proporzionale alla temperatura.",
+    desc: "A numero di moli (n) e volume (V) costanti, la pressione (P) di un gas è direttamente proporzionale alla temperatura (T)." },
+  { g: "gas", nome: "Legge e numero di Avogadro", chi: "Amedeo Avogadro",
+    breve: "Volumi uguali di gas diversi, a pari T e P, contengono lo stesso numero di molecole.",
+    desc: "Volumi uguali di gas diversi, alle stesse condizioni di T e P, contengono lo stesso numero di molecole. Il numero di Avogadro, 6,022 × 10<sup>23</sup>, indica le entità in una mole." },
+  { g: "gas", nome: "Coefficiente di van 't Hoff (i)", chi: "Jacobus Henricus van 't Hoff",
+    breve: "Corregge le proprietà colligative quando il soluto si dissocia in ioni.",
+    desc: "Si usa nel calcolo delle proprietà colligative, per esempio l'abbassamento crioscopico Δt<sub>c</sub>, per i soluti elettroliti che si dissociano in ioni." },
+  { g: "gas", nome: "Legge di Henry", chi: "William Henry",
+    breve: "La solubilità di un gas in un liquido è proporzionale alla sua pressione parziale.",
+    desc: "La solubilità di un gas in un liquido è proporzionale alla sua pressione parziale, C<sub>g</sub> = k · P<sub>g</sub>, e diminuisce all'aumentare della temperatura." },
+  { g: "reazioni", nome: "Legge di azione di massa", chi: "Guldberg e Waage",
+    breve: "All'equilibrio il rapporto tra concentrazioni di prodotti e reagenti, elevate ai coefficienti, è costante.",
+    desc: "All'equilibrio, il rapporto tra le concentrazioni dei prodotti e quelle dei reagenti, elevate ai rispettivi coefficienti stechiometrici, è una costante (K<sub>c</sub>)." },
+  { g: "reazioni", nome: "Principio di Le Chatelier", chi: "Henry Louis Le Chatelier",
+    breve: "Un sistema all'equilibrio, se disturbato, si sposta in modo da opporsi al disturbo.",
+    desc: "Ogni sistema all'equilibrio reagisce a una sollecitazione esterna (variazione di concentrazione, P, V o T) spostandosi per opporsi a tale sollecitazione." },
+  { g: "reazioni", nome: "Equazione di Arrhenius", chi: "Svante Arrhenius",
+    breve: "Collega la costante di velocità alla temperatura e all'energia di attivazione.",
+    desc: "Collega la costante di velocità di reazione (k) alla temperatura (T) e all'energia di attivazione (E<sub>a</sub>): k = A · e<sup>−E<sub>a</sub>/(RT)</sup>." }
+];
+
+const GRUPPI_LEGGI = { atomo: "Materia e atomo", gas: "Gas e soluzioni", reazioni: "Equilibrio e velocità" };
+
+/* Tipi di domanda: cosa si mostra, cosa si sceglie. */
+const TIPI_LEGGI = {
+  chi:   { testo: "Chi è lo scienziato?", mostra: "nome", scelta: "chi" },
+  chi2:  { testo: "A chi si deve?", mostra: "breve", scelta: "chi" },
+  quale: { testo: "Di quale legge o modello si parla?", mostra: "breve", scelta: "nome" },
+  cosa:  { testo: "Che cosa dice?", mostra: "nome", scelta: "breve" }
+};
+
+const LG = { mazzo: [], q: null, giuste: 0, totali: 0 };
+
+/* «Legge di Boyle» contiene gia' la risposta: chiedere di chi e' non ha senso. */
+function nomeSvelaAutore(l) {
+  return l.chi.split(" ").some(p => p.length >= 4 && l.nome.includes(p));
+}
+
+function nuovaDomandaLeggi() {
+  const g = document.getElementById("gruppoLeggi").value;
+  const modo = document.getElementById("modoLeggi").value;
+  const base = LEGGI.filter(l => !g || l.g === g);
+  /* Un mazzo mescolato: escono tutte prima che una si ripeta. */
+  if (!LG.mazzo.length) {
+    LG.mazzo = mescola(base);
+    const prec = LG.q && LG.q.l;
+    if (LG.mazzo[0] === prec) LG.mazzo.push(LG.mazzo.shift());
+  }
+  const l = LG.mazzo.shift();
+  let tipi = modo === "misto" ? ["chi", "chi2", "quale", "cosa"] : modo === "chi" ? ["chi", "chi2"] : [modo];
+  if (nomeSvelaAutore(l)) tipi = tipi.filter(t => t !== "chi");
+  const tipo = scegli(tipi);
+  const campo = TIPI_LEGGI[tipo].scelta;
+  /* Distrattori dello stesso gruppo per primi: sono quelli che si confondono. */
+  const altri = LEGGI.filter(x => x !== l);
+  const distr = [...mescola(altri.filter(x => x.g === l.g)), ...mescola(altri.filter(x => x.g !== l.g))].slice(0, 3);
+  const opz = mescola([l, ...distr]);
+  LG.q = { l, tipo, opzioni: opz.map(x => x[campo]), giusta: opz.indexOf(l), scelta: null };
+  disegnaLeggi();
+}
+
+function azzeraMazzoLeggi() { LG.mazzo = []; nuovaDomandaLeggi(); }
+
+function rispondiLeggi(i) {
+  const q = LG.q;
+  if (!q || q.scelta !== null) return;
+  q.scelta = i;
+  LG.totali++;
+  if (i === q.giusta) LG.giuste++;
+  else LG.mazzo.splice(3, 0, q.l);   /* sbagliata: torna dopo qualche domanda */
+  document.getElementById("punteggioLeggi").textContent = `${LG.giuste}/${LG.totali}`;
+  registraGiornata();
+  disegnaLeggi();
+}
+
+function disegnaLeggi() {
+  const c = document.getElementById("leggiCorpo");
+  const q = LG.q, t = TIPI_LEGGI[q.tipo], fatto = q.scelta !== null, ok = q.scelta === q.giusta;
+  c.innerHTML = `<div class="foglio quesito-nom">
+      <p class="richiesta etichetta">${t.testo}</p>
+      <div class="${t.mostra === "nome" ? "nomone" : "frasona"}">${q.l[t.mostra]}</div>
+    </div>
+    <div class="foglio domanda" style="margin-top:12px">
+      <div class="opzioni">
+        ${q.opzioni.map((o, i) => `<button class="opz${!fatto ? "" : i === q.giusta ? " giusta" : i === q.scelta ? " sbagliata" : " spenta"}"
+          data-i="${i}" ${fatto ? "disabled" : ""}><kbd>${i + 1}</kbd><span class="testo">${o}</span></button>`).join("")}
+      </div>
+      ${fatto ? `<div class="esito">
+        <span class="verdetto ${ok ? "ok" : "ko"}">${ok ? "Esatta" : "Sbagliata"}</span>
+        <button class="primario" id="btnLeggiAvanti">Un'altra</button>
+      </div>
+      <div class="spiegazione"><p><b>${q.l.nome}</b> — ${q.l.chi}</p><p>${q.l.desc}</p></div>` : ""}
+    </div>`;
+  c.querySelectorAll(".opz").forEach(b => { b.onclick = () => rispondiLeggi(+b.dataset.i); });
+  if (fatto) document.getElementById("btnLeggiAvanti").onclick = nuovaDomandaLeggi;
+}
+
+function disegnaTabellaLeggi() {
+  document.getElementById("tabLeggi").innerHTML = `<thead><tr>
+      <th>Legge o modello</th><th>Scienziato</th><th>In breve</th></tr></thead>` +
+    Object.entries(GRUPPI_LEGGI).map(([g, titolo]) => `<tbody>
+      <tr class="gruppo"><th colspan="3" class="etichetta">${titolo}</th></tr>
+      ${LEGGI.filter(l => l.g === g).map(l => `<tr><td><b>${l.nome}</b></td>
+        <td class="chi">${l.chi}${l.quando ? ` <span>(${l.quando})</span>` : ""}</td><td>${l.desc}</td></tr>`).join("")}
+    </tbody>`).join("");
+}
+
+function collegaLeggi() {
+  disegnaTabellaLeggi();
+  document.getElementById("modoLeggi").onchange = nuovaDomandaLeggi;
+  document.getElementById("gruppoLeggi").onchange = azzeraMazzoLeggi;
+}
+
+/* ==========================================================================
    6bis. Legami — scena interattiva
    Due pannelli su un solo canvas: sopra gli atomi, sotto la curva di energia.
    L'idea da portare a casa e' che il legame non e' una colla: e' il punto in
@@ -2379,6 +2578,7 @@ function cambiaVista(nome) {
   if (nome === "tavola") disegnaTavola();
   if (nome === "progressi") disegnaProgressi();
   if (nome === "nomenclatura" && !S.nomQuesito) nuovoQuesitoNom();
+  if (nome === "leggi" && !LG.q) nuovaDomandaLeggi();
   if (nome === "legami") avviaLegami(); else fermaLegami();
   if (nome === "diagrammi") ridisegnaFasi(); else fermaDiagramma();
 }
@@ -2401,6 +2601,12 @@ function tastiera(e) {
       if (bottoni[n - 1]) { bottoni[n - 1].click(); e.preventDefault(); }
     } else if ((e.key === " " || e.key === "Enter") && S.nomQuesito.risposto) {
       nuovoQuesitoNom(); e.preventDefault();
+    }
+  } else if (S.vista === "leggi" && LG.q && !e.target.matches("summary")) {
+    if (n >= 1 && n <= 4 && LG.q.scelta === null) {
+      rispondiLeggi(n - 1); e.preventDefault();
+    } else if ((e.key === " " || e.key === "Enter") && LG.q.scelta !== null) {
+      nuovaDomandaLeggi(); e.preventDefault();
     }
   }
 }
@@ -2496,6 +2702,7 @@ async function avvia() {
     disegnaFiamma(); disegnaProgressi(); disegnaTavola();
     avvisa("Progressi azzerati.");
   };
+  collegaLeggi();
   collegaLegami();
   collegaDiagrammi();
   document.addEventListener("keydown", tastiera);
