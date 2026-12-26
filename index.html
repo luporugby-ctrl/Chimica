@@ -668,12 +668,15 @@ const CHIAVI = {
   selezione: "chimica.selezione"
 };
 
-/* Solo modelli Gemini disponibili anche nel piano gratuito (novembre 2026). */
+/* Solo modelli Gemini disponibili anche nel piano gratuito (dicembre 2026). */
 const MODELLI = [
   ["gemini-3.5-flash-lite", "Flash-Lite 3.5 — veloce"],
   ["gemini-3.8-flash", "Flash 3.8 — equilibrato"],
-  ["gemini-4-hydrogen", "Gemini 4 Hydrogen — il più capace dei tre"]
+  ["gemini-helium", "Gemini Helium — il più capace dei tre"]
 ];
+
+/* Modelli sostituiti da Google: chi aveva scelto il vecchio passa al successore. */
+const MODELLI_SOSTITUITI = { "gemini-4-hydrogen": "gemini-helium" };
 
 const S = {
   elementi: [],
@@ -2551,13 +2554,15 @@ function aggiornaModelli() {
 
 /* Ripulisce le impostazioni salvate da versioni precedenti. Una chiave di un altro
    servizio va cancellata: non deve restare nel browser né essere inviata a Google.
-   Un modello non più in elenco viene sostituito con il primo. */
+   Un modello non più in elenco passa al suo successore o, se non c'è, al primo. */
 function sistemaCfg() {
   const vecchia = S.cfg.provider === "anthropic" || String(S.cfg.chiave).startsWith("sk-ant-");
   const daSalvare = vecchia || "provider" in S.cfg || !MODELLI.some(([v]) => v === S.cfg.modello);
   if (vecchia) S.cfg.chiave = "";
   delete S.cfg.provider;
-  if (!MODELLI.some(([v]) => v === S.cfg.modello)) S.cfg.modello = MODELLI[0][0];
+  if (!MODELLI.some(([v]) => v === S.cfg.modello)) {
+    S.cfg.modello = MODELLI_SOSTITUITI[S.cfg.modello] || MODELLI[0][0];
+  }
   if (daSalvare) scrivi(CHIAVI.cfg, S.cfg);
 }
 
