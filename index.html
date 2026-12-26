@@ -546,7 +546,7 @@ main{max-width:1180px;margin:0 auto;padding:22px 18px 80px}
       <option value="">Tutti gli argomenti</option>
       <option value="atomo">Materia e atomo</option>
       <option value="gas">Gas e soluzioni</option>
-      <option value="reazioni">Equilibrio e velocità</option>
+      <option value="reazioni">Energia, equilibrio e velocità</option>
     </select>
     <span class="cronometro" id="punteggioLeggi"></span>
   </div>
@@ -1681,6 +1681,12 @@ const LEGGI = [
   { g: "atomo", nome: "Modello classico del corpo nero", chi: "Rayleigh e Jeans",
     breve: "Descrive lo spettro del corpo nero ma fallisce alle alte frequenze: la catastrofe ultravioletta.",
     desc: "Modello classico dello spettro del corpo nero, che falliva alle alte frequenze (catastrofe ultravioletta). Per superarlo nacque la teoria quantistica di Planck." },
+  { g: "atomo", nome: "Legge di Wien", chi: "Wilhelm Wien",
+    breve: "Il massimo di emissione del corpo nero cade a una precisa lunghezza d'onda, più corta se la temperatura sale.",
+    desc: "Nello spettro di emissione del corpo nero il massimo di energia si trova a una precisa lunghezza d'onda (λ<sub>max</sub>). Se la temperatura aumenta, λ<sub>max</sub> diminuisce." },
+  { g: "gas", nome: "Pascal (unità di misura)", chi: "Blaise Pascal",
+    breve: "Unità di misura della pressione: un newton su metro quadrato.",
+    desc: "Unità di misura della pressione: 1 Pa = 1 N/m<sup>2</sup>." },
   { g: "gas", nome: "Legge di Boyle", chi: "Robert Boyle",
     breve: "A temperatura e moli costanti, pressione e volume di un gas sono inversamente proporzionali.",
     desc: "A temperatura e moli costanti, pressione e volume di un gas sono inversamente proporzionali: PV = costante. Il grafico è un'iperbole, l'isoterma." },
@@ -1690,12 +1696,18 @@ const LEGGI = [
   { g: "gas", nome: "Legge e numero di Avogadro", chi: "Amedeo Avogadro",
     breve: "Volumi uguali di gas diversi, a pari T e P, contengono lo stesso numero di molecole.",
     desc: "Volumi uguali di gas diversi, alle stesse condizioni di T e P, contengono lo stesso numero di molecole. Il numero di Avogadro, 6,022 × 10<sup>23</sup>, indica le entità in una mole." },
+  { g: "gas", nome: "Legge di Dalton (pressioni parziali)", chi: "John Dalton",
+    breve: "La pressione totale di una miscela gassosa ideale è la somma delle pressioni dei singoli gas.",
+    desc: "La pressione totale esercitata da una miscela gassosa ideale è la somma delle pressioni parziali dei singoli gas componenti: P<sub>TOT</sub> = P<sub>A</sub> + P<sub>B</sub> = Σ P<sub>i</sub>." },
   { g: "gas", nome: "Coefficiente di van 't Hoff (i)", chi: "Jacobus Henricus van 't Hoff",
     breve: "Corregge le proprietà colligative quando il soluto si dissocia in ioni.",
     desc: "Si usa nel calcolo delle proprietà colligative, per esempio l'abbassamento crioscopico Δt<sub>c</sub>, per i soluti elettroliti che si dissociano in ioni." },
   { g: "gas", nome: "Legge di Henry", chi: "William Henry",
     breve: "La solubilità di un gas in un liquido è proporzionale alla sua pressione parziale.",
     desc: "La solubilità di un gas in un liquido è proporzionale alla sua pressione parziale, C<sub>g</sub> = k · P<sub>g</sub>, e diminuisce all'aumentare della temperatura." },
+  { g: "reazioni", nome: "Energia libera di Gibbs", chi: "Josiah Willard Gibbs",
+    breve: "Unisce entalpia ed entropia per stabilire se una reazione è spontanea a T e P costanti.",
+    desc: "Funzione di stato, ΔG = ΔH − TΔS, che unisce entalpia ed entropia per stabilire la spontaneità di una reazione a T e P costanti: è spontanea se ΔG &lt; 0." },
   { g: "reazioni", nome: "Legge di azione di massa", chi: "Guldberg e Waage",
     breve: "All'equilibrio il rapporto tra concentrazioni di prodotti e reagenti, elevate ai coefficienti, è costante.",
     desc: "All'equilibrio, il rapporto tra le concentrazioni dei prodotti e quelle dei reagenti, elevate ai rispettivi coefficienti stechiometrici, è una costante (K<sub>c</sub>)." },
@@ -1707,13 +1719,13 @@ const LEGGI = [
     desc: "Collega la costante di velocità di reazione (k) alla temperatura (T) e all'energia di attivazione (E<sub>a</sub>): k = A · e<sup>−E<sub>a</sub>/(RT)</sup>." }
 ];
 
-const GRUPPI_LEGGI = { atomo: "Materia e atomo", gas: "Gas e soluzioni", reazioni: "Equilibrio e velocità" };
+const GRUPPI_LEGGI = { atomo: "Materia e atomo", gas: "Gas e soluzioni", reazioni: "Energia, equilibrio e velocità" };
 
 /* Tipi di domanda: cosa si mostra, cosa si sceglie. */
 const TIPI_LEGGI = {
   chi:   { testo: "Chi è lo scienziato?", mostra: "nome", scelta: "chi" },
   chi2:  { testo: "A chi si deve?", mostra: "breve", scelta: "chi" },
-  quale: { testo: "Di quale legge o modello si parla?", mostra: "breve", scelta: "nome" },
+  quale: { testo: "Di quale legge o concetto si parla?", mostra: "breve", scelta: "nome" },
   cosa:  { testo: "Che cosa dice?", mostra: "nome", scelta: "breve" }
 };
 
@@ -1740,7 +1752,8 @@ function nuovaDomandaLeggi() {
   const tipo = scegli(tipi);
   const campo = TIPI_LEGGI[tipo].scelta;
   /* Distrattori dello stesso gruppo per primi: sono quelli che si confondono. */
-  const altri = LEGGI.filter(x => x !== l);
+  /* Dalton ha due voci: mai lo stesso autore due volte tra le opzioni. */
+  const altri = mescola(LEGGI).filter((x, i, a) => x.chi !== l.chi && a.findIndex(y => y.chi === x.chi) === i);
   const distr = [...mescola(altri.filter(x => x.g === l.g)), ...mescola(altri.filter(x => x.g !== l.g))].slice(0, 3);
   const opz = mescola([l, ...distr]);
   LG.q = { l, tipo, opzioni: opz.map(x => x[campo]), giusta: opz.indexOf(l), scelta: null };
@@ -1785,7 +1798,7 @@ function disegnaLeggi() {
 
 function disegnaTabellaLeggi() {
   document.getElementById("tabLeggi").innerHTML = `<thead><tr>
-      <th>Legge o modello</th><th>Scienziato</th><th>In breve</th></tr></thead>` +
+      <th>Legge o concetto</th><th>Scienziato</th><th>In breve</th></tr></thead>` +
     Object.entries(GRUPPI_LEGGI).map(([g, titolo]) => `<tbody>
       <tr class="gruppo"><th colspan="3" class="etichetta">${titolo}</th></tr>
       ${LEGGI.filter(l => l.g === g).map(l => `<tr><td><b>${l.nome}</b></td>
