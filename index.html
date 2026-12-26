@@ -11,6 +11,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.47/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.47/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.47/dist/contrib/mhchem.min.js"></script>
 
 <style>
 /* ============================================================
@@ -200,6 +203,8 @@ main{max-width:1180px;margin:0 auto;padding:22px 18px 80px}
   font-size:14px;line-height:1.6;
 }
 .spiegazione p+p{margin-top:9px}
+.spiegazione .katex{font-size:1.08em}
+.spiegazione .katex-display{margin:10px 0;overflow-x:auto;overflow-y:hidden;padding:2px 0}
 .spiegazione code{font-family:"IBM Plex Mono",monospace;font-size:.92em}
 
 /* -------------------------------------------------- tavola periodica */
@@ -1205,9 +1210,23 @@ async function chiamaAI(prompt, sistema, chiave = S.cfg.chiave) {
   throw ultimo;
 }
 
+/* Il modello scrive le formule in LaTeX (tra dollari): KaTeX le trasforma in simboli.
+   Si mettono da parte prima del markdown, che altrimenti le rovina, e si
+   rimettono al loro posto alla fine. */
+const LATEX = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$([^\s$](?:[^$\n]*[^\s$])?)\$/g;
+
 function rendi(markdown) {
-  const grezzo = window.marked ? marked.parse(markdown) : esc(markdown);
-  return window.DOMPurify ? DOMPurify.sanitize(grezzo) : grezzo;
+  const formule = [];
+  const testo = markdown.replace(LATEX, (tutto, b1, b2, r1, r2) => {
+    if (!window.katex) return tutto;
+    formule.push(katex.renderToString(b1 || b2 || r1 || r2, {
+      displayMode: Boolean(b1 || b2), throwOnError: false, strict: "ignore"
+    }));
+    return `\uE000${formule.length - 1}\uE001`;
+  });
+  const grezzo = window.marked ? marked.parse(testo) : esc(testo);
+  const pulito = window.DOMPurify ? DOMPurify.sanitize(grezzo) : grezzo;
+  return pulito.replace(/\uE000(\d+)\uE001/g, (_, i) => formule[i] || "");
 }
 
 async function spiegaConAI(d, scelta) {
@@ -1222,6 +1241,8 @@ async function spiegaConAI(d, scelta) {
   const sistema = "Sei un tutor di chimica generale per un esame universitario a risposta multipla " +
     "di Ingegneria gestionale. Rispondi in italiano, massimo 150 parole, senza preamboli. " +
     "Vai al punto: perché la risposta corretta è corretta e dove porta l'errore commesso. " +
+    "Usa parole semplici e spiega a parole ogni formula. Scrivi composti, unità e numeri come testo " +
+    "normale (H₂O, ΔH, 1,9 kJ/mol); usa LaTeX, sempre tra dollari, solo per le equazioni vere e proprie. " +
     (S.cfg.analogie === "si"
       ? "Chiudi con una analogia breve presa dalla cucina professionale o dal rugby, solo se calza davvero."
       : "Niente analogie: spiegazione diretta.");
