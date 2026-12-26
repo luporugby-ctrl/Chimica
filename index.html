@@ -397,6 +397,10 @@ main{max-width:1180px;margin:0 auto;padding:22px 18px 80px}
   width:100%;padding:9px 11px;border:1px solid var(--bordo-forte);border-radius:7px;
   background:var(--carta);color:var(--grafite);font:inherit;font-size:13.5px;
 }
+.prova-chiave{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:13px;color:var(--grafite-2)}
+.prova-chiave button{flex:none}
+.prova-chiave .male{color:var(--rossa)}
+.nota-modello{margin-top:9px;font-size:12px;color:var(--grafite-2)}
 .riga-bottoni{display:flex;gap:8px;justify-content:flex-end;margin-top:20px}
 
 .avvisi{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:200;
@@ -621,12 +625,12 @@ main{max-width:1180px;margin:0 auto;padding:22px 18px 80px}
     <h2 id="tCfg">Impostazioni</h2>
     <p class="aiuto">L'allenamento e la nomenclatura funzionano senza chiave. La chiave serve solo al pulsante «Spiegami meglio»: resta nel browser e viene inviata solo a Google. Per restare sul piano gratuito usa una chiave di <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> di un progetto senza fatturazione collegata.</p>
     <div class="campo">
-      <label for="inModello">Modello Gemini</label>
-      <select id="inModello"></select>
-    </div>
-    <div class="campo">
       <label for="inChiave">Chiave API</label>
       <input type="password" id="inChiave" placeholder="incolla qui" autocomplete="off">
+      <div class="prova-chiave">
+        <button type="button" class="secondario" id="btnProvaChiave">Prova la chiave</button>
+        <span id="esitoChiave" role="status"></span>
+      </div>
     </div>
     <div class="campo">
       <label for="inAnalogie">Stile delle spiegazioni</label>
@@ -668,15 +672,12 @@ const CHIAVI = {
   selezione: "chimica.selezione"
 };
 
-/* Solo modelli Gemini disponibili anche nel piano gratuito (dicembre 2026). */
+/* Modelli Gemini del piano gratuito (dicembre 2026), in ordine di preferenza.
+   Se il primo è esaurito, sovraccarico o ritirato si passa al successivo. */
 const MODELLI = [
-  ["gemini-3.5-flash-lite", "Flash-Lite 3.5 — veloce"],
-  ["gemini-3.8-flash", "Flash 3.8 — equilibrato"],
-  ["gemini-helium", "Gemini Helium — il più capace dei tre"]
+  ["gemini-helium", "Gemini Helium"],
+  ["gemini-3.5-flash-lite", "Flash-Lite 3.5"]
 ];
-
-/* Modelli sostituiti da Google: chi aveva scelto il vecchio passa al successore. */
-const MODELLI_SOSTITUITI = { "gemini-4-hydrogen": "gemini-helium" };
 
 const S = {
   elementi: [],
@@ -685,7 +686,7 @@ const S = {
   progressi: {},       // id domanda -> { r, ef, iv, next, viste, ko }
   elprog: {},          // simbolo -> livello 0..3
   serie: { giorni: 0, ultimo: null },
-  cfg: { modello: MODELLI[0][0], chiave: "", analogie: "si", durata: 7 },
+  cfg: { chiave: "", analogie: "si", durata: 7 },
   sessione: null,
   selezione: null,      // null = tutti gli argomenti
   vista: "allenamento",
@@ -1131,23 +1132,77 @@ function disegnaFiamma() {
    4. Chiamata AI (facoltativa)
    ========================================================================== */
 
-async function chiamaAI(prompt, sistema) {
-  if (!S.cfg.chiave) throw new Error("Nessuna chiave impostata. Aprila da Impostazioni.");
+const ERRORI_AI = {
+  chiave: "Google non accetta la chiave. Ricopiala da Google AI Studio, o creane una nuova.",
+  giorno: "La chiave va bene, ma hai finito le richieste gratuite del giorno. Si riazzerano alle 9 di mattina circa.",
+  minuto: "La chiave va bene, ma hai raggiunto il limite di richieste. Aspetta un minuto e riprova.",
+  occupato: "I server di Google non rispondono o sono sovraccarichi. Riprova tra qualche minuto.",
+  modello: "I modelli usati dall'app non sono più disponibili: l'app va aggiornata.",
+  rete: "Non riesco a raggiungere Google. Controlla la connessione."
+};
+const ATTESA_AI = 45000;   // millisecondi, poi si prova il modello di riserva
+
+/* Traduce la risposta di errore di Google in una voce di ERRORI_AI ("" = altro). */
+function tipoErroreAI(stato, corpo) {
+  if (stato === 401 || stato === 403 || (stato === 400 && /API_KEY|API key/i.test(corpo))) return "chiave";
+  if (stato === 429) return /PerDay/i.test(corpo) ? "giorno" : "minuto";
+  if (stato === 404) return "modello";
+  if (stato >= 500) return "occupato";
+  return "";
+}
+
+function erroreAI(tipo, messaggio) {
+  const e = new Error(messaggio || ERRORI_AI[tipo]);
+  e.tipo = tipo;
+  return e;
+}
+
+async function chiamaModello(modello, chiave, corpo) {
   const url = "https://generativelanguage.googleapis.com/v1beta/models/" +
-    encodeURIComponent(S.cfg.modello) + ":generateContent";
-  const r = await fetch(url, {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-goog-api-key": S.cfg.chiave },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      systemInstruction: { parts: [{ text: sistema }] }
-    })
-  });
-  if (!r.ok) throw new Error(`Il servizio ha risposto ${r.status}. Controlla chiave e modello.`);
-  const d = await r.json();
-  const parti = d.candidates && d.candidates[0] && d.candidates[0].content &&
-    d.candidates[0].content.parts;
-  return (parti || []).map(p => p.text || "").join("\n");
+    encodeURIComponent(modello) + ":generateContent";
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), ATTESA_AI);
+  try {
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": chiave },
+      body: JSON.stringify(corpo),
+      signal: stop.signal
+    });
+    const grezzo = await r.text();
+    if (!r.ok) {
+      const tipo = tipoErroreAI(r.status, grezzo);
+      throw erroreAI(tipo, tipo ? "" : `Google ha risposto con l'errore ${r.status}.`);
+    }
+    const d = JSON.parse(grezzo);
+    const parti = d.candidates && d.candidates[0] && d.candidates[0].content &&
+      d.candidates[0].content.parts;
+    const testo = (parti || []).map(p => p.text || "").join("\n").trim();
+    if (!testo) throw erroreAI("occupato", "Google ha mandato una risposta vuota. Riprova.");
+    return testo;
+  } catch (e) {
+    if ("tipo" in e) throw e;
+    throw erroreAI(stop.signal.aborted ? "occupato" : "rete");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/* Prova i modelli in ordine. Con chiave sbagliata o rete assente si ferma subito:
+   cambiare modello non servirebbe. */
+async function chiamaAI(prompt, sistema, chiave = S.cfg.chiave) {
+  const corpo = { contents: [{ parts: [{ text: prompt }] }] };
+  if (sistema) corpo.systemInstruction = { parts: [{ text: sistema }] };
+  let ultimo;
+  for (const [modello, nome] of MODELLI) {
+    try {
+      return { testo: await chiamaModello(modello, chiave, corpo), nome, riserva: modello !== MODELLI[0][0] };
+    } catch (e) {
+      ultimo = e;
+      if (!["giorno", "minuto", "occupato", "modello"].includes(e.tipo)) break;
+    }
+  }
+  throw ultimo;
 }
 
 function rendi(markdown) {
@@ -1178,8 +1233,10 @@ Spiegazioni già mostrate: ${(d.perche || []).join(" | ")}
 
 Aggiungi qualcosa che le spiegazioni sopra non dicono già.`;
   try {
-    const testo = await chiamaAI(prompt, sistema);
-    box.innerHTML = `<div class="spiegazione">${rendi(testo)}</div>`;
+    const { testo, nome, riserva } = await chiamaAI(prompt, sistema);
+    const nota = riserva
+      ? `<p class="nota-modello">Risposta di ${esc(nome)}: ${esc(MODELLI[0][1])} ora non è disponibile.</p>` : "";
+    box.innerHTML = `<div class="spiegazione">${rendi(testo)}${nota}</div>`;
   } catch (e) {
     box.innerHTML = `<div class="spiegazione" style="background:var(--rossa-tenue)">${esc(e.message)}</div>`;
     /* Niente da leggere: il tempo riparte, se siamo ancora su questa domanda. */
@@ -2546,36 +2603,53 @@ function disegnaProgressi() {
    8. Impostazioni, navigazione, avvio
    ========================================================================== */
 
-function aggiornaModelli() {
-  const sel = document.getElementById("inModello");
-  sel.innerHTML = MODELLI.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join("");
-  sel.value = S.cfg.modello;
-}
-
 /* Ripulisce le impostazioni salvate da versioni precedenti. Una chiave di un altro
    servizio va cancellata: non deve restare nel browser né essere inviata a Google.
-   Un modello non più in elenco passa al suo successore o, se non c'è, al primo. */
+   Il modello non si sceglie più: vedi MODELLI. */
 function sistemaCfg() {
   const vecchia = S.cfg.provider === "anthropic" || String(S.cfg.chiave).startsWith("sk-ant-");
-  const daSalvare = vecchia || "provider" in S.cfg || !MODELLI.some(([v]) => v === S.cfg.modello);
+  const daSalvare = vecchia || "provider" in S.cfg || "modello" in S.cfg;
   if (vecchia) S.cfg.chiave = "";
   delete S.cfg.provider;
-  if (!MODELLI.some(([v]) => v === S.cfg.modello)) {
-    S.cfg.modello = MODELLI_SOSTITUITI[S.cfg.modello] || MODELLI[0][0];
-  }
+  delete S.cfg.modello;
   if (daSalvare) scrivi(CHIAVI.cfg, S.cfg);
 }
 
 function apriCfg() {
-  aggiornaModelli();
+  scriviEsitoChiave("");
   document.getElementById("inChiave").value = S.cfg.chiave;
   document.getElementById("inAnalogie").value = S.cfg.analogie;
   document.getElementById("inDurata").value = String(S.cfg.durata);
   document.getElementById("velo").hidden = false;
 }
 
+function scriviEsitoChiave(testo, male) {
+  const el = document.getElementById("esitoChiave");
+  el.textContent = testo;
+  el.className = male ? "male" : "";
+}
+
+/* Fa una richiesta vera, brevissima, con la chiave scritta nel campo (anche non salvata). */
+async function provaChiave() {
+  const campo = document.getElementById("inChiave");
+  const chiave = campo.value.trim();
+  if (!chiave) return scriviEsitoChiave("Prima incolla la chiave.", true);
+  const bottone = document.getElementById("btnProvaChiave");
+  bottone.disabled = true;
+  scriviEsitoChiave("Provo…");
+  let testo, male = false;
+  try {
+    const { nome, riserva } = await chiamaAI("Rispondi solo: ok", "", chiave);
+    testo = riserva
+      ? `La chiave funziona. ${MODELLI[0][1]} ora non è disponibile: risponde ${nome}.`
+      : `La chiave funziona: risponde ${nome}.`;
+  } catch (e) { testo = e.message; male = true; }
+  bottone.disabled = false;
+  /* Se intanto la chiave è cambiata, l'esito non vale più. */
+  if (campo.value.trim() === chiave) scriviEsitoChiave(testo, male);
+}
+
 function salvaCfg() {
-  S.cfg.modello = document.getElementById("inModello").value;
   S.cfg.chiave = document.getElementById("inChiave").value.trim();
   S.cfg.analogie = document.getElementById("inAnalogie").value;
   S.cfg.durata = parseInt(document.getElementById("inDurata").value, 10);
@@ -2687,6 +2761,8 @@ async function avvia() {
   });
   document.getElementById("btnCfg").onclick = apriCfg;
   document.getElementById("btnSalvaCfg").onclick = salvaCfg;
+  document.getElementById("btnProvaChiave").onclick = provaChiave;
+  document.getElementById("inChiave").oninput = () => scriviEsitoChiave("");
   document.getElementById("btnChiudiCfg").onclick = () => document.getElementById("velo").hidden = true;
   document.getElementById("velo").onclick = e => {
     if (e.target.id === "velo") document.getElementById("velo").hidden = true;
