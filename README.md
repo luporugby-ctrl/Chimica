@@ -141,6 +141,10 @@ Fuori da Spazio Economico Europeo, Svizzera e Regno Unito, nel piano gratuito Go
 richieste e risposte per migliorare i propri prodotti
 ([termini](https://ai.google.dev/gemini-api/terms)).
 
+Il modello non si sceglie: l'app usa Gemini Helium e, se è esaurito, sovraccarico o ritirato,
+passa da sola a Flash-Lite 3.5. L'elenco è `MODELLI` in `index.html`. In Impostazioni,
+«Prova la chiave» fa una richiesta vera e dice se la chiave funziona; conta nel limite giornaliero.
+
 La stessa chiave, esportata come `AI_API_KEY`, serve allo script che genera le domande.
 
 ## Aprire l'app in locale
